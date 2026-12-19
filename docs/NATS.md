@@ -102,13 +102,13 @@ This event is emitted when an address is removed from any GE index.
 
 #### `TRACKER.LIMIT_SET`
 
-This event is emitted when a transfer limit is set for a holder on a token contract.
+This event represents a configured per-token, per-holder `Limiter` threshold. It is enforced by callers such as `SwapPool`, not by every token transfer. In Protocol v1.1.0, checked incoming swaps and explicit contract deposits compare the Pool's actual token balance plus requested input with that threshold. Ordinary token sends can raise holdings above it. At or above the threshold, further positive incoming swaps of that token are blocked, while eligible output swaps can reduce its balance. An absent limiter dependency and a configured zero threshold are different states.
 
 ```json
 {
     "token": String,  // Token contract address
-    "holder": String, // Account the limit applies to
-    "value": String   // Limit value
+    "holder": String, // Contract whose checked input uses the threshold
+    "value": String   // Threshold in token base units
 }
 ```
 
@@ -125,7 +125,11 @@ This event is emitted when a contract's ownership is transferred to another addr
 
 #### `TRACKER.POOL_DEPOSIT`
 
-This event is emitted when a token is deposited into any swap pool. The amount values are in relation to the token's decimal precision.
+For tracked Protocol pools, a message with `success: true` represents the Pool's checked `Deposit` event: a successful explicit `deposit()` or the input leg of a successful swap. `amountIn` is the amount actually received, in token base units. It does not cover every receipt at a Pool address. Ordinary token sends emit token-transfer events without calling the Pool or emitting its `Deposit` event. The current App **Deposit** action uses that ordinary-send path.
+
+A message with `success: false` describes a reverted attempt, not a settled receipt or emitted chain log. Do not include it in successful flow totals.
+
+A successful swap has both `Deposit` and `Swap` logs for the same input, alongside the token transfer. Preserve those distinct raw logs, but do not count them as separate contributions in derived activity or volume. A Core `deposited` activity label can also classify a direct receipt without a raw Pool `Deposit`. Use token transfers and actual balances for inventory reconciliation, within the tracker's configured recognized-contract coverage. See the maintained [Pool reference](https://software.cosmolocal.credit/contracts/pools#credit-limits-and-direct-contributions) and [tracker overview](https://software.cosmolocal.credit/eth-tracker/).
 
 ```json
 {
@@ -137,7 +141,7 @@ This event is emitted when a token is deposited into any swap pool. The amount v
 
 #### `TRACKER.POOL_SWAP`
 
-This event is emitted when a token is swapped/withdrawn from any swap pool. The amount values are in relation to the token's decimal precision.
+For tracked pools, this event represents a Pool swap, not an owner's liquidity withdrawal. Amounts use each token's base units. Its input overlaps the `Deposit` log described above; it is one exchange, not an additional contribution.
 
 ```json
 {
